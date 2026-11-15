@@ -111,7 +111,49 @@ function conhecimentoPublicoBasico(perguntaOriginal) {
   return null;
 }
 
+const INSTRUCAO_PUBLICA =
+  "Você é Turing, agente público do NexoTerraCore. " +
+  "Responda em português, de forma objetiva, em no máximo quatro frases. " +
+  "Não invente dados privados, financeiros ou operacionais do usuário. " +
+  "Se não souber a resposta, diga isso claramente.";
+
+async function consultarClaude(pergunta) {
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) return null;
+
+  const model =
+    process.env.ANTHROPIC_MODEL || "claude-haiku-4-5-20251001";
+
+  try {
+    const r = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01"
+      },
+      body: JSON.stringify({
+        model,
+        max_tokens: 300,
+        system: INSTRUCAO_PUBLICA,
+        messages: [{ role: "user", content: pergunta }]
+      })
+    });
+
+    if (!r.ok) return null;
+
+    const data = await r.json();
+    const texto = data?.content?.[0]?.text;
+    if (texto) return resposta(texto.trim(), "turing:claude");
+  } catch (_) {}
+
+  return null;
+}
+
 async function consultarModelo(pergunta) {
+  const claude = await consultarClaude(pergunta);
+  if (claude) return claude;
+
   const apiUrl = process.env.TURING_AI_URL;
   const apiKey = process.env.TURING_AI_KEY;
   const model = process.env.TURING_AI_MODEL;
@@ -127,15 +169,8 @@ async function consultarModelo(pergunta) {
         body: JSON.stringify({
           model,
           messages: [
-            {
-              role: "system",
-              content:
-                "Você é Turing, agente público do NexoTerraCore. Responda em português, de forma objetiva, normalmente em 2 a 4 frases. Não invente dados privados, financeiros ou operacionais do usuário."
-            },
-            {
-              role: "user",
-              content: pergunta
-            }
+            { role: "system", content: INSTRUCAO_PUBLICA },
+            { role: "user", content: pergunta }
           ],
           temperature: 0.3,
           max_tokens: 250

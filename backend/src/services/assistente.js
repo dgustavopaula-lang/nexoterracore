@@ -238,6 +238,48 @@ async function consultarUltimosLancamentos(pool, auth, periodo) {
 }
 
 
+async function consultarClaude(pergunta) {
+  const apiKey = process.env.ANTHROPIC_API_KEY;
+  if (!apiKey) return null;
+
+  const model =
+    process.env.ANTHROPIC_MODEL || "claude-haiku-4-5-20251001";
+
+  const instrucao = montarPromptTuringAgro(pergunta);
+
+  try {
+    const r = await fetch("https://api.anthropic.com/v1/messages", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": apiKey,
+        "anthropic-version": "2023-06-01"
+      },
+      body: JSON.stringify({
+        model,
+        max_tokens: 400,
+        system: instrucao,
+        messages: [{ role: "user", content: pergunta }]
+      })
+    });
+
+    if (!r.ok) return null;
+
+    const data = await r.json();
+    const texto = data?.content?.[0]?.text;
+
+    if (texto) {
+      return {
+        resposta: texto.trim(),
+        fontes: ["turing:claude"],
+        dados: null
+      };
+    }
+  } catch (_) {}
+
+  return null;
+}
+
 async function consultarOllama(pergunta) {
   const url = process.env.OLLAMA_URL || "http://127.0.0.1:11434";
   const modelo = process.env.OLLAMA_MODEL || "qwen2.5:0.5b";
@@ -676,6 +718,9 @@ async function responderPergunta(pool, auth, perguntaOriginal) {
   if (conhecimentoGeral) {
     return conhecimentoGeral;
   }
+
+  const claude = await consultarClaude(perguntaOriginal);
+  if (claude) return claude;
 
   return consultarOllama(perguntaOriginal);
 }
