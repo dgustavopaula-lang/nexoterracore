@@ -35,6 +35,7 @@ const ntcoinsRoutes = require('./routes/ntcoins');
 const { cobrarNTCoins } = require('./middleware/ntcoins');
 const ntcoinsWebhookRoutes = require('./routes/ntcoins-webhook');
 const ntcoinsPaypalRoutes = require('./routes/ntcoins-paypal');
+const { criarRouterJogos } = require("./modules/jogos");
 
 
 const app = express();
@@ -55,6 +56,7 @@ const LOGIN_CHALLENGE_TTL_MINUTES =
     : Number(process.env.LOGIN_CHALLENGE_TTL_MINUTES);
 const origensPermitidas = [
   "https://gustavopaulasantos.com.br",
+  "https://api.gustavopaulasantos.com.br",
   "https://console.gustavopaulasantos.com.br",
   "https://turing.gustavopaulasantos.com.br",
   "http://127.0.0.1:5500",
@@ -116,6 +118,12 @@ const limiteSelecaoFazenda = criarLimitador({
   nome: "selecao_fazenda",
   janelaMs: 15 * 60_000,
   max: 15
+});
+
+const limiteJogos = criarLimitador({
+  nome: "jogos",
+  janelaMs: 60_000,
+  max: 20
 });
 
 const limiteTuring = criarLimitador({
@@ -2297,6 +2305,19 @@ app.use(
   "/app",
   express.static(consolePath, {
     index: false
+  })
+);
+
+// =========================================================
+// JOGOS — Prego no Cerrado
+// =========================================================
+app.use("/api/jogos", criarRouterJogos({ pool, limite: limiteJogos }));
+
+app.use(
+  "/jogos/prego",
+  express.static(path.join(__dirname, "../../jogos/prego-no-cerrado"), {
+    index: "index.html",
+    maxAge: "1h"
   })
 );
 
