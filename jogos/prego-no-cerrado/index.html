@@ -8,10 +8,10 @@
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap">
 <style>
 [hidden]{display:none!important}
-/* Layout: tela única — HUD no topo, palco 16:9 centralizado, controles de toque nas bordas de baixo */
+/* Layout: tela única — HUD no topo, palco centralizado (largura adaptável no retrato), controles de toque nas bordas de baixo */
 :root{
   --noite:#0b1320; --painel:#132033; --folha:#4caf50; --ouro:#facc15; --barro:#8a5a2b;
-  --texto:#f5efe0; --suave:#9fb3c8; --perigo:#f87171;
+  --texto:#f5efe0; --suave:#9fb3c8; --perigo:#f87171; --bloq:#3b4a60;
   --pixel:"Press Start 2P", ui-monospace, Consolas, "Courier New", monospace;
   color-scheme:dark;
 }
@@ -20,29 +20,35 @@ body{margin:0;background:var(--noite);color:var(--texto);font-family:var(--pixel
 #app{height:100%;display:flex;flex-direction:column;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:6px}
 #hud{display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:10px;padding-block:4px 8px;font-variant-numeric:tabular-nums}
 .ico-pequi{display:inline-block;width:10px;height:10px;background:var(--ouro);border-radius:50%;box-shadow:inset -2px -2px 0 #b58900;vertical-align:-1px;margin-right:6px}
-#hLetras b{color:#3b4a60;margin-right:2px}
+#hLetras b{color:var(--bloq);margin-right:2px}
 #hLetras b.ok{color:var(--ouro)}
 #hVidas{color:var(--perigo)}
-#hApi{color:#3b4a60}#hApi.ok{color:var(--folha)}#hApi.fila{color:var(--ouro)}
-#cfg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:8px;z-index:5}
-#cfg[hidden]{display:none}
-#cfg label{display:flex;flex-direction:column;gap:4px;text-align:left;color:var(--suave);font-size:8px}
-#cfg input{font:16px ui-monospace,Consolas,monospace;padding:6px;background:var(--noite);color:var(--texto);border:2px solid #2b4466;border-radius:4px;user-select:text;-webkit-user-select:text;width:100%;box-sizing:border-box}
-.linha-bts{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
-#cfg .caixa{max-height:100%;overflow:auto}
+#hFase{color:var(--suave)}
+#hApi{color:var(--bloq)}#hApi.ok{color:var(--folha)}#hApi.fila{color:var(--ouro)}
 .hud-bts{margin-left:auto;display:flex;gap:8px}
 .hud-bts button{font-family:var(--pixel);font-size:9px;background:var(--painel);color:var(--texto);border:2px solid #2b4466;border-radius:4px;padding:6px 8px;cursor:pointer}
-.hud-bts button:focus-visible,#msg button:focus-visible{outline:2px solid var(--ouro);outline-offset:2px}
+button:focus-visible{outline:2px solid var(--ouro);outline-offset:2px}
 #area{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center}
 canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block;border-radius:4px;box-shadow:0 0 0 2px #1f3350;touch-action:none}
-#msg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:8px}
-#msg .caixa,#cfg .caixa{background:rgba(11,19,32,.93);border:3px solid var(--ouro);border-radius:6px;padding:20px;max-width:460px;text-align:center;display:flex;flex-direction:column;gap:12px;line-height:1.8;font-size:9px}
-#msg h1,#cfg h1{font-size:16px;color:var(--ouro);margin:0;line-height:1.5;text-wrap:balance}
-#msg p,#cfg p{margin:0;color:var(--texto)}
-#msg .dica,#cfg .dica{color:var(--suave)}
-#msg button,#cfg button{font-family:var(--pixel);font-size:11px;background:var(--barro);color:var(--texto);border:3px solid var(--ouro);border-radius:6px;padding:12px 16px;cursor:pointer;align-self:center}
-#toast{position:absolute;left:50%;top:10px;transform:translateX(-50%);font-size:9px;background:rgba(11,19,32,.85);border:2px solid var(--ouro);padding:6px 10px;border-radius:4px;white-space:nowrap;opacity:0;transition:opacity .2s;pointer-events:none}
+.sobre{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:8px;z-index:5}
+.sobre[hidden]{display:none}
+.caixa{background:rgba(11,19,32,.94);border:3px solid var(--ouro);border-radius:6px;padding:18px;max-width:480px;max-height:100%;box-sizing:border-box;overflow:auto;text-align:center;display:flex;flex-direction:column;gap:12px;line-height:1.8;font-size:9px}
+.caixa h1{font-size:16px;color:var(--ouro);margin:0;line-height:1.5;text-wrap:balance}
+.caixa p{margin:0}
+.dica{color:var(--suave)}
+.caixa button{font-family:var(--pixel);font-size:10px;background:var(--barro);color:var(--texto);border:3px solid var(--ouro);border-radius:6px;padding:11px 14px;cursor:pointer}
+.caixa button.sec{background:var(--painel);border-color:#2b4466}
+.linha-bts{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+#mFases{display:flex;flex-direction:column;gap:8px}
+#mFases[hidden]{display:none}
+#mFases button{display:flex;justify-content:space-between;gap:10px;font-size:9px;background:var(--painel);border-color:#2b4466;text-align:left}
+#mFases button .rec{color:var(--suave);white-space:nowrap}
+#mFases button:disabled{opacity:.45;cursor:not-allowed}
+#cfg label{display:flex;flex-direction:column;gap:4px;text-align:left;color:var(--suave);font-size:8px}
+#cfg input{font:16px ui-monospace,Consolas,monospace;padding:6px;background:var(--noite);color:var(--texto);border:2px solid #2b4466;border-radius:4px;user-select:text;-webkit-user-select:text;width:100%;box-sizing:border-box}
+#toast{position:absolute;left:50%;top:10px;transform:translateX(-50%);font-size:9px;background:rgba(11,19,32,.85);border:2px solid var(--ouro);padding:6px 10px;border-radius:4px;white-space:nowrap;opacity:0;transition:opacity .2s;pointer-events:none;z-index:4}
 #toast.vis{opacity:1}
+#girar{display:none;font-size:8px;color:var(--suave);text-align:center;line-height:1.8;margin:0}
 #controles{display:none}
 @media (pointer:coarse){
   #controles{display:flex;position:fixed;left:0;right:0;bottom:0;justify-content:space-between;align-items:flex-end;
@@ -51,13 +57,11 @@ canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block;borde
   .so-teclado{display:none}
 }
 @media (pointer:coarse) and (orientation:portrait){
-  #area{padding-bottom:180px;padding-top:12px;flex-direction:column;align-items:center;justify-content:flex-start;gap:16px}
+  #area{padding-bottom:180px;padding-top:8px;flex-direction:column;align-items:center;justify-content:flex-start;gap:14px}
   #area #girar{display:block}
 }
-#girar{display:none;font-size:8px;color:var(--suave);text-align:center;line-height:1.8}
-#msg[hidden]{display:none}
-body.menu #controles{display:none!important}
 @media (pointer:fine){.so-toque{display:none}}
+body.menu #controles{display:none!important}
 .grupo{display:flex;gap:14px;align-items:flex-end;pointer-events:auto}
 .bt{width:68px;height:68px;border-radius:50%;border:3px solid rgba(245,239,224,.5);background:rgba(19,32,51,.6);color:var(--texto);font-family:var(--pixel);font-size:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;touch-action:none;padding:0}
 .bt small{font-size:6px;color:var(--suave)}
@@ -69,6 +73,7 @@ body.menu #controles{display:none!important}
 <body>
 <div id="app">
   <div id="hud">
+    <span id="hFase">F1</span>
     <span><span class="ico-pequi"></span><span id="hPequis">0</span></span>
     <span id="hLetras"><b data-l="N">N</b><b data-l="E">E</b><b data-l="X">X</b><b data-l="O">O</b></span>
     <span id="hVidas">♥ 5</span>
@@ -78,9 +83,19 @@ body.menu #controles{display:none!important}
   </div>
   <div id="area">
     <canvas id="tela" width="320" height="180"></canvas>
-    <p id="girar">Dica: gire o celular para jogar com a tela maior.</p>
+    <p id="girar">Dica: gire o celular para ver mais do cenário.</p>
     <div id="toast"></div>
-    <div id="cfg" hidden>
+    <div id="msg" class="sobre">
+      <div class="caixa">
+        <h1 id="mTitulo">PREGO NO CERRADO</h1>
+        <p id="mTexto"></p>
+        <div id="mFases"></div>
+        <p class="dica so-toque">◀ ▶ andar · A pular · B rolar (rolar derruba pragas)</p>
+        <p class="dica so-teclado">← → andar · Espaço/↑ pular · X ou Shift rolar · P pausa</p>
+        <div class="linha-bts" id="mBotoes"></div>
+      </div>
+    </div>
+    <div id="cfg" class="sobre" hidden>
       <div class="caixa">
         <h1>NEXOTERRACORE/API</h1>
         <p class="dica">Cada partida, concluída ou não, é enviada para a API. Sem conexão, ela fica guardada neste aparelho e é enviada depois.</p>
@@ -89,16 +104,7 @@ body.menu #controles{display:none!important}
         <label for="cPartidas">Rota das partidas (POST)<input id="cPartidas" autocomplete="off"></label>
         <label for="cToken">Token JWT (fica só nesta sessão)<input id="cToken" type="password" autocomplete="off"></label>
         <p id="cStatus" class="dica"></p>
-        <div class="linha-bts"><button id="cSalvar" type="button">SALVAR E TESTAR</button><button id="cSync" type="button">ENVIAR FILA</button><button id="cFechar" type="button">FECHAR</button></div>
-      </div>
-    </div>
-    <div id="msg">
-      <div class="caixa">
-        <h1 id="mTitulo">PREGO NO CERRADO</h1>
-        <p id="mTexto">Fase 1 · Mata do Cerrado. Ajude o macaco-prego Prego a colher pequis, juntar as letras N-E-X-O e chegar à bandeira. Cada partida é registrada na NexoTerraCore/API.</p>
-        <p class="dica so-toque">◀ ▶ andar · A pular · B rolar (rolar derruba pragas)</p>
-        <p class="dica so-teclado">← → andar · Espaço/↑ pular · X ou Shift rolar · P pausa</p>
-        <button id="mBotao" type="button">JOGAR</button>
+        <div class="linha-bts"><button id="cSalvar" type="button">SALVAR E TESTAR</button><button id="cSync" type="button" class="sec">ENVIAR FILA</button><button id="cFechar" type="button" class="sec">FECHAR</button></div>
       </div>
     </div>
   </div>
