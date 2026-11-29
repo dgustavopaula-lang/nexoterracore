@@ -357,7 +357,7 @@ function lerSessao(k){try{return sessionStorage.getItem(k)||""}catch{return ""}}
 function gravarSessao(k,v){try{v?sessionStorage.setItem(k,v):sessionStorage.removeItem(k)}catch{}}
 const api={
   online:false,
-  cfg(){const padrao=/^https?:$/.test(location.protocol)&&location.pathname.startsWith("/jogos/")?location.origin+"/api":"";
+  cfg(){const h=location.hostname, web=/^https?:$/.test(location.protocol);const padrao=web&&h==="api.gustavopaulasantos.com.br"?location.origin+"/api":(web&&h.endsWith("gustavopaulasantos.com.br")?"https://api.gustavopaulasantos.com.br/api":(web&&location.pathname.startsWith("/jogos/")?location.origin+"/api":""));
     return{base:(lerLocal(AK+".base")||padrao).trim(),saude:lerLocal(AK+".saude")||"/health",partidas:lerLocal(AK+".partidas")||"/jogos/partidas",token:lerSessao(AK+".token")}},
   async req(metodo,rota,corpo){
     const c=this.cfg(); if(!c.base) throw new Error("API não configurada");
