@@ -33,10 +33,6 @@ const {
   garantirEstruturaFinanceira,
   criarRouterFinanceiro
 } = require("./modules/financeiro");
-const ntcoinsRoutes = require('./routes/ntcoins');
-const { cobrarNTCoins } = require('./middleware/ntcoins');
-const ntcoinsWebhookRoutes = require('./routes/ntcoins-webhook');
-const ntcoinsPaypalRoutes = require('./routes/ntcoins-paypal');
 const criarRotasTuringCentroOeste = require("./routes/turing-centro-oeste");
 const criarRotasTuringAngola = require("./routes/turing-angola");
 const criarRotasWhatsApp = require("./routes/whatsapp");
@@ -904,7 +900,7 @@ app.post("/api/turing/publico", limiteTuring, async (req, res, next) => {
 });
 
 app.post("/api/assistente/perguntar",
-  autenticar, cobrarNTCoins('TURING_PERGUNTA'), limiteTuring, async (req, res, next) => {
+  autenticar, limiteTuring, async (req, res, next) => {
   const pergunta = typeof req.body?.pergunta === "string" ? req.body.pergunta.trim() : "";
 
   if (!pergunta || pergunta.length > 500) {
@@ -2224,12 +2220,6 @@ app.use(
 );
 
 
-// =========================================================
-// NTCOINS + PAYPAL
-// =========================================================
-app.use('/api/ntcoins/webhook', ntcoinsWebhookRoutes);
-app.use('/api/ntcoins/paypal', autenticar, ntcoinsPaypalRoutes);
-app.use('/api/ntcoins', autenticar, ntcoinsRoutes);
 
 app.use(
   "/api/financeiro",
@@ -2304,41 +2294,6 @@ app.use((erro, req, res, next) => {
 });
 
 
-async function garantirEstruturaNTCoins() {
-  const arquivos = [
-    "004_ntcoins.sql",
-    "005_ntcoins_catalog.sql",
-    "006_ntcoins_comercial.sql",
-    "007_ntcoins_orders.sql",
-    "008_ntcoins_payment_integrity.sql",
-    "009_ntcoins_paypal.sql",
-    "010_ntcoins_owner_gustavo.sql",
-    "011_ntcoins_owner_fix.sql"
-  ];
-
-  for (const arquivo of arquivos) {
-    const caminho = path.join(
-      __dirname,
-      "../migrations",
-      arquivo
-    );
-
-    const sql = fs.readFileSync(
-      caminho,
-      "utf8"
-    );
-
-    await pool.query(sql);
-
-    console.log(
-      `[NTCoins] migration aplicada: ${arquivo}`
-    );
-  }
-
-  console.log(
-    "[NTCoins] estrutura 004-009 pronta."
-  );
-}
 
 
 // ===== TURING SECURITY WORKER v2 =====
@@ -2475,7 +2430,6 @@ function iniciarTuringSecurityWorker() {
 // ===== FIM TURING SECURITY WORKER v2 =====
 
 async function iniciarServidor() {
-  await garantirEstruturaNTCoins();
   await garantirEstruturaFinanceira(pool);
   const migration = await pool.query(
     "SELECT 1 FROM schema_migrations WHERE versao = $1",
