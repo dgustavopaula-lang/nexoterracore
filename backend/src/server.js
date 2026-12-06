@@ -38,6 +38,7 @@ const criarRotasTuringAngola = require("./routes/turing-angola");
 const criarRotasWhatsApp = require("./routes/whatsapp");
 const criarRotasTuringTraining = require("./routes/turing-training");
 const criarRotasTuringConhecimento = require("./routes/turing-conhecimento");
+const { iniciarTreinosDiarios } = require("./services/turing-daily-drafts");
 const criarRotasGeoSentinel2 = require("./routes/geo-sentinel2");
 
 
@@ -2443,6 +2444,8 @@ async function iniciarServidor() {
   app.listen(PORT, () => {
     console.log(`NexoTerraCore API: http://localhost:${PORT}`);
     iniciarTuringSecurityWorker();
+    // Opt-in: desativado por padrão, somente rascunhos de conhecimento.
+    iniciarTreinosDiarios({ pool });
   });
 }
 
