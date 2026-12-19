@@ -5,7 +5,7 @@ function criarRotasTuringCentroOeste(pool) {
 
   router.get("/oportunidades", async (req, res) => {
     try {
-      const organizacaoId = Number(req.query.organizacao_id);
+      const organizacaoId = Number(req.auth.organizacaoId);
 
       if (!Number.isInteger(organizacaoId) || organizacaoId <= 0) {
         return res.status(400).json({
@@ -60,7 +60,7 @@ function criarRotasTuringCentroOeste(pool) {
 
   router.get("/resumo", async (req, res) => {
     try {
-      const organizacaoId = Number(req.query.organizacao_id);
+      const organizacaoId = Number(req.auth.organizacaoId);
 
       if (!Number.isInteger(organizacaoId) || organizacaoId <= 0) {
         return res.status(400).json({

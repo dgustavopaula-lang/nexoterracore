@@ -183,21 +183,21 @@ function consultarConhecimentoInterno(perguntaOriginal) {
     );
   }
 
-  if (contem(pergunta, ["ntcoin", "ntcoins", "creditos", "creditos do turing", "creditos de uso"])) {
+  if (contem(pergunta, ["creditos", "creditos do turing", "creditos de uso"])) {
     return resposta(
-      "NTCoins são créditos digitais internos de utilidade do NexoTerraCore. Eles podem representar cotas de uso do Turing e de outros serviços. No modelo atual, não são criptomoeda pública, investimento, valor mobiliário ou ativo negociável."
+      "O sistema utiliza autenticação central e controle de consumo computacional."
     );
   }
 
   if (contem(pergunta, ["token de ia", "tokens de ia", "token de inteligencia artificial", "tokens do modelo"])) {
     return resposta(
-      "Tokens de IA são unidades computacionais usadas pelos modelos para processar entradas e gerar respostas. Eles representam consumo computacional e são diferentes de Bearer tokens e NTCoins."
+      "Tokens de IA são unidades computacionais usadas pelos modelos para processar entradas e gerar respostas. Eles representam consumo computacional e são diferentes de Bearer tokens."
     );
   }
 
   if ((conceitual || pergunta === "token" || pergunta === "tokens") && /\btokens?\b/.test(pergunta)) {
     return resposta(
-      "No NexoTerraCore, token pode significar conceitos diferentes: Bearer token para autenticação, NTCoins como créditos internos de uso e tokens de IA como unidades computacionais consumidas pelos modelos."
+      "No NexoTerraCore, token pode significar conceitos diferentes: Bearer token para autenticação, tokens de IA como unidades computacionais consumidas pelos modelos."
     );
   }
 
