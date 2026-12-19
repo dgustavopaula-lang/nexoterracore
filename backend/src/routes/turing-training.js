@@ -22,6 +22,7 @@ function criarRotasTuringTraining({ autenticar } = {}) {
 
   const classesPermitidas = [
     "legitimo",
+    "indeterminado",
     "spam",
     "phishing",
     "scam"

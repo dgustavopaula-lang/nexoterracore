@@ -78,8 +78,8 @@ function classificar(texto) {
 
   if (!melhor || melhor.pontos === 0) {
     return {
-      classe: "legitimo",
-      confianca: 0.70,
+      classe: "indeterminado",
+      confianca: 0,
       sinais: []
     };
   }
