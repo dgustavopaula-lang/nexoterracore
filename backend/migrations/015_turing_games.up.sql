@@ -1,4 +1,4 @@
-CREATE TABLE public.turing_games_partidas (
+CREATE TABLE IF NOT EXISTS public.turing_games_partidas (
     id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     usuario_id BIGINT NOT NULL,
     organizacao_id BIGINT NOT NULL,
@@ -28,7 +28,7 @@ CREATE TABLE public.turing_games_partidas (
     CHECK (revisao >= 1)
 );
 
-CREATE INDEX idx_turing_games_usuario
+CREATE INDEX IF NOT EXISTS idx_turing_games_usuario
 ON public.turing_games_partidas (
     organizacao_id,
     usuario_id,
