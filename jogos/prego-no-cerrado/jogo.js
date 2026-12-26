@@ -351,7 +351,7 @@ function vencer(){
   else mostrarMsg("CERRADO CONQUISTADO!",texto+" · Você terminou as 3 fases. Pequis colhidos no total: "+progresso.totalPequis+".",[["JOGAR DE NOVO",()=>iniciarFase(faseAtual)],["MENU",abrirMenu,true]]);
 }
 
-/* ===================== NEXOTERRACORE/API ===================== */
+/* ===================== NEXORA API ===================== */
 const AK="pregoCerrado";
 function lerSessao(k){try{return sessionStorage.getItem(k)||""}catch{return ""}}
 function gravarSessao(k,v){try{v?sessionStorage.setItem(k,v):sessionStorage.removeItem(k)}catch{}}
@@ -531,7 +531,7 @@ function abrirMenu(){
   const prox=Math.min(progresso.liberada,FASES.length-1);
   if(faseAtual!==prox||!G.length) carregarFase(prox);
   P=novoJogador(); P.noChao=true; particulas=[]; cam=0;
-  mostrarMsg("PREGO NO CERRADO","Ajude o macaco-prego Prego a colher pequis pelo Cerrado, juntar as letras N-E-X-O e chegar à bandeira. O progresso fica salvo neste aparelho e cada partida é registrada na NexoTerraCore/API. Pequis colhidos até agora: "+progresso.totalPequis+".",
+  mostrarMsg("PREGO NO CERRADO","Ajude o macaco-prego Prego a colher pequis pelo Cerrado, juntar as letras N-E-X-O e chegar à bandeira. O progresso fica salvo neste aparelho e cada partida é registrada na Nexora API. Pequis colhidos até agora: "+progresso.totalPequis+".",
     [["JOGAR FASE "+(prox+1),()=>iniciarFase(prox)]],true);
 }
 function alternarPausa(){
