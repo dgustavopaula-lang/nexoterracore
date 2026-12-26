@@ -371,7 +371,7 @@ const api={
   },
   async verificar(){const c=this.cfg(); if(!c.base)this.online=false; else{try{await this.req("GET",c.saude);this.online=true}catch{this.online=false}} statusApi()}
 };
-function lerFila(){try{const f=JSON.parse(lerLocal(AK+".fila")||"[]");return Array.isArray(f)?f:[]}catch{return []}}
+function lerFila(){try{const f=JSON.parse(lerLocal(AK+".fila")||"[]");return Array.isArray(f)?f.map((x,i)=>x&&x.id?x:Object.assign({},x,{id:"L"+i+"-"+String(x&&x.registrado_em)})):[]}catch{return []}}
 function gravarFila(f){gravarLocal(AK+".fila",JSON.stringify(f.slice(-50)))}
 function statusApi(){
   const n=lerFila().length, el=$("hApi");
@@ -380,15 +380,23 @@ function statusApi(){
 }
 async function enviarPartida(concluida){
   const f=lerFila();
-  f.push({jogo:"prego-no-cerrado",versao:VERSAO,fase:faseAtual+1,concluida,pequis,letras:[...letras],tempo_segundos:Math.round(tempo),vidas_restantes:Math.max(0,vidas),registrado_em:new Date().toISOString()});
+  f.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,8),jogo:"prego-no-cerrado",versao:VERSAO,fase:faseAtual+1,concluida,pequis,letras:[...letras],tempo_segundos:Math.round(tempo),vidas_restantes:Math.max(0,vidas),registrado_em:new Date().toISOString()});
   gravarFila(f); await sincronizar(true);
 }
-async function sincronizar(silencioso){
+let filaSync=Promise.resolve();
+function sincronizar(silencioso){
+  const executar=()=>sincronizarAgora(silencioso);
+  const p=filaSync.then(executar,executar);
+  filaSync=p.catch(()=>{});
+  return p;
+}
+async function sincronizarAgora(silencioso){
   await api.verificar();
   if(!api.online){if(!silencioso)toast("API fora de alcance: fila guardada");return}
-  const resto=[]; let ok=0;
-  for(const pl of lerFila()){try{await api.req("POST",api.cfg().partidas,pl);ok++}catch{resto.push(pl)}}
-  gravarFila(resto); statusApi(); if(ok)toast(ok+" partida(s) registrada(s) na API");
+  const enviados=new Set(); let ok=0;
+  for(const pl of lerFila()){try{await api.req("POST",api.cfg().partidas,pl);enviados.add(pl.id);ok++}catch{}}
+  if(enviados.size) gravarFila(lerFila().filter(x=>!enviados.has(x.id)));
+  statusApi(); if(ok)toast(ok+" partida(s) registrada(s) na API");
 }
 function abrirCfg(){
   if(estado==="jogando")alternarPausa();
@@ -535,7 +543,7 @@ function abrirMenu(){
     [["JOGAR FASE "+(prox+1),()=>iniciarFase(prox)]],true);
 }
 function alternarPausa(){
-  if(estado==="jogando"){estado="pausa";mostrarMsg("PAUSA",FASES[faseAtual].nome+": o Prego está esperando na trilha.",[["CONTINUAR",()=>{estado="jogando";esconderMsg()}],["MENU",abrirMenu,true]])}
+  if(estado==="jogando"){estado="pausa";mostrarMsg("PAUSA",FASES[faseAtual].nome+": o Prego está esperando na trilha.",[["CONTINUAR",()=>{estado="jogando";esconderMsg()}],["MENU",()=>{if(tempo>=1)enviarPartida(false);abrirMenu()},true]])}
   else if(estado==="pausa"){estado="jogando";esconderMsg()}
 }
 $("bPausa").addEventListener("click",alternarPausa);
@@ -564,7 +572,8 @@ function quadro(agora){
 }
 function iniciar(){
   carregarFase(Math.min(progresso.liberada,FASES.length-1)); P=novoJogador(); P.noChao=true;
-  redimensionar(); abrirMenu(); atualizarHUD(); requestAnimationFrame(quadro); api.verificar();
+  redimensionar(); abrirMenu(); atualizarHUD(); requestAnimationFrame(quadro); sincronizar(true);
 }
+addEventListener("online",()=>sincronizar(true));
 window.claude?.hot?.snapshot?.(()=>({fase:faseAtual}));
 window.claude?.hot?.ready ? window.claude.hot.ready(iniciar) : iniciar();
