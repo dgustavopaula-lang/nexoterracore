@@ -242,6 +242,7 @@ const tecla={esq:false,dir:false,pulo:false,rolar:false}; let puloAntes=false, r
 const MAPA={ArrowLeft:"esq",KeyA:"esq",ArrowRight:"dir",KeyD:"dir",Space:"pulo",ArrowUp:"pulo",KeyW:"pulo",KeyZ:"pulo",KeyX:"rolar",ShiftLeft:"rolar",ShiftRight:"rolar",KeyJ:"rolar"};
 addEventListener("keydown",e=>{
   if(e.target&&e.target.tagName==="INPUT")return;
+  if(!$("cfg").hidden)return;
   if(e.code==="KeyP"||e.code==="Escape"){alternarPausa();return}
   if((e.code==="Enter"||e.code==="Space")&&estado!=="jogando"&&!$("msg").hidden){e.preventDefault();const b=$("mBotoes").querySelector("button");if(b)b.click();return}
   const k=MAPA[e.code]; if(k){tecla[k]=true;e.preventDefault()}
@@ -549,7 +550,9 @@ function alternarPausa(){
 $("bPausa").addEventListener("click",alternarPausa);
 $("bSom").textContent=somLigado?"SOM ON":"SOM OFF";
 $("bSom").addEventListener("click",()=>{iniciarAudio();somLigado=!somLigado;gravarLocal("pregoCerrado.som",somLigado?"on":"off");$("bSom").textContent=somLigado?"SOM ON":"SOM OFF"});
-document.addEventListener("visibilitychange",()=>{if(document.hidden&&estado==="jogando")alternarPausa()});
+function soltarTeclas(){for(const k of Object.keys(tecla))tecla[k]=false}
+document.addEventListener("visibilitychange",()=>{if(document.hidden){soltarTeclas();if(estado==="jogando")alternarPausa()}});
+addEventListener("blur",soltarTeclas);
 
 function redimensionar(){
   const r=$("area"), cs=getComputedStyle(r), gir=$("girar");
