@@ -39,7 +39,7 @@ function criarAjudantes(G){
   };
 }
 const FASES=[
-  {nome:"Vereda do Buriti", tema:"dia", cols:122, besouroVel:20,
+  {nome:"Vereda do Buriti", tema:"dia", cols:122, besouroVel:20, chefe:{x0:103*16,x1:115*16},
    montar(h){
      h.chao(0,24,2); h.fila(4,8,7); h.arco(11,6,6); h.p(17,8,"e"); h.fila(20,23,7);
      h.chao(27,50,2); h.plat(30,33,6); h.fila(30,33,5); h.p(31,4,"N"); h.p(38,8,"e"); h.fila(40,43,7); h.p(45,8,"k"); h.arco(46,5,6);
@@ -83,11 +83,13 @@ const FASES=[
 let faseAtual=0, tema=TEMAS.dia, COLS=0, G=[], itens=[], inimigos=[], canhoes=[], marcos=[], fim=null;
 const INICIO={tx:2,ty:8};
 let fundo={};
+let chefe=null, chefeToastCd=0;
 function carregarFase(n){
   const f=FASES[n]; faseAtual=n; tema=TEMAS[f.tema]; COLS=f.cols;
   G=Array.from({length:ROWS},()=>Array(COLS).fill("."));
   f.montar(criarAjudantes(G));
   itens=[]; inimigos=[]; canhoes=[]; marcos=[]; fim=null;
+  chefe=f.chefe?{x:f.chefe.x0+(f.chefe.x1-f.chefe.x0)/2,x0:f.chefe.x0,x1:f.chefe.x1,y:(ROWS-2)*T-12,w:16,h:12,dir:-1,vida:3,vivo:true,recuo:0,cool:0}:null; chefeToastCd=0;
   for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
     const c=G[y][x], px=x*T, py=y*T;
     if(c==="o") itens.push({tipo:"pequi",x:px+4,y:py+4,w:8,h:8});
@@ -153,6 +155,20 @@ const besB=spr(["..k......k..","...k....k...","...rrrrrr...","..rRrrrrRr..",".rr
 const PV={w:"#e0f2fe",y:"#facc15",k:"#111827"};
 const vesA=spr(["..ww..ww..","..ww..ww..",".yykyykyy.","kyykyykyyk",".yykyykyy.","...k..k..."],PV);
 const vesB=spr(["..........","..ww..ww..",".yykyykyy.","kyykyykyyk",".yykyykyy.","...k..k..."],PV);
+const PTT={b:"#5a4330",B:"#9a7650",l:"#d6c39a",s:"#3e2f22",k:"#111111"};
+const L16=s=>s.padEnd(16,".");
+const tatuImg=spr([
+  "......bbbbbb....",
+  "....bbBBBBBBbb..",
+  "...bBBBbBBbBBBb.",
+  "..bBBbBBBBbBBBBb",
+  ".bBBBbBBBBBBbBBb",
+  ".bbbbbbbbbbbbbbb",
+  "..bBBBBBBBBBBBb.",
+  "..bkbbbbbbbkbb..",
+  ".ll.ll..ll..ll..",
+  ".sl.sl..sl..sl..",
+].map(L16).concat([L16(""),L16("")]),PTT);
 const pequiSpr=spr(["...gg...","..yyyy..",".yYyyyy.",".yYyyyy.",".yyyyyy.","..yyyy.."],{g:"#16a34a",y:"#eab308",Y:"#fde68a"});
 
 function telha(grama){
@@ -259,6 +275,23 @@ document.querySelectorAll(".bt").forEach(b=>{
 /* ===================== LÓGICA ===================== */
 function poof(x,y,cor,n){for(let i=0;i<n;i++)particulas.push({x,y,vx:(Math.random()-.5)*120,vy:-Math.random()*120,t:0.5,cor})}
 function dano(){ if(P.invul>0||estado!=="jogando")return; morrer(); }
+function acertarChefe(){
+  const c=chefe; c.vida--; c.cool=0.6; c.recuo=0.9;
+  som(180,0.2,"square",90); poof(c.x+8,c.y+4,"#d6c39a",10);
+  if(c.vida<=0){c.vivo=false; poof(c.x+8,c.y+4,"#facc15",16); som(523,0.3,"triangle",1046); toast("Tatu-Canastra derrotado! A bandeira está livre.")}
+  else toast("Tatu-Canastra: "+c.vida+"/3 · pule de novo!");
+}
+function atualizarChefe(dt){
+  const c=chefe;
+  c.recuo=Math.max(0,c.recuo-dt); c.cool=Math.max(0,c.cool-dt);
+  if(c.recuo<=0) c.x+=c.dir*40*dt;
+  if(c.x<=c.x0){c.x=c.x0;c.dir=1} if(c.x>=c.x1){c.x=c.x1;c.dir=-1}
+  if(P.canhao||!sobrepoe(P,c)) return;
+  const pisou=P.vy>0&&(P.y+P.h-c.y)<8;
+  if(pisou){ if(c.cool<=0) acertarChefe(); P.vy=-300; P.pulando=false; return }
+  if(P.rolar>0){ if(c.cool<=0) acertarChefe(); return }
+  dano();
+}
 function morrer(){
   vidas--; som(420,0.6,"square",60); atualizarHUD();
   if(vidas<=0){estado="gameover";enviarPartida(false);
@@ -324,7 +357,12 @@ function atualizar(dt){
     atualizarHUD();
   }
   for(const m of marcos) if(!m.ativo&&sobrepoe(P,m)){m.ativo=true;cp={x:m.rx,y:m.ry};som(523,0.3,"triangle",1046);toast("Ponto de controle salvo")}
-  if(fim&&sobrepoe(P,fim)){vencer();return}
+  if(chefe&&chefe.vivo) atualizarChefe(dt);
+  chefeToastCd=Math.max(0,chefeToastCd-dt);
+  if(fim&&sobrepoe(P,fim)){
+    if(chefe&&chefe.vivo){ if(chefeToastCd<=0){toast("Derrote o Tatu-Canastra antes da bandeira!");chefeToastCd=2} }
+    else {vencer();return}
+  }
 
   cam+=(clamp(P.x+P.w/2-VW*0.42+P.dir*16,0,COLS*T-VW)-cam)*Math.min(1,dt*5);
   particulas=particulas.filter(q=>(q.t-=dt)>0); particulas.forEach(q=>{q.vy+=500*dt;q.x+=q.vx*dt;q.y+=q.vy*dt});
@@ -493,6 +531,11 @@ function desenhar(){
     if(!e.vivo)continue; const x=e.x-cx; if(x<-20||x>VW+20)continue;
     if(e.tipo==="besouro")desenhaSpr(Math.floor(t*6)%2?besA:besB,x,e.y+OY,e.vx>0);
     else desenhaSpr(Math.floor(t*14)%2?vesA:vesB,x,e.y+OY,Math.cos(e.fase*0.9)>0);
+  }
+  if(chefe&&chefe.vivo){
+    const x=Math.round(chefe.x-cx), y=Math.round(chefe.y+OY);
+    if(!(chefe.recuo>0&&Math.floor(t*12)%2)) desenhaSpr(tatuImg,x,y,chefe.dir>0);
+    for(let i=0;i<3;i++){ctx.fillStyle=i<chefe.vida?"#facc15":"#3b4a60";ctx.fillRect(Math.round(chefe.x-cx)+i*6,y-4,4,2)}
   }
   if(P&&!P.canhao&&!(P.invul>0&&Math.floor(t*20)%2)){
     const x=Math.round(P.x-cx), y=Math.round(P.y+OY);
