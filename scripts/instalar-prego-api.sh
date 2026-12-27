@@ -2,14 +2,20 @@
 # Prego no Cerrado: acrescenta SOMENTE a rota /api/jogos e a tabela jogos_partidas.
 # Não usa git, não altera outras rotas, faz backup antes e desfaz o server.js se algo falhar.
 set -euo pipefail
-# uso: bash -s PASTA_BASE NOME_DO_SERVICO
-BASE="${1:?informe a pasta base}"; SVC="${2:?informe o nome do serviço}"
+# uso: bash -s PASTA_BASE NOME_DO_SERVICO [ARQUIVOS_PENDENTES_AUTORIZADOS,separados,por,virgula]
+BASE="${1:?informe a pasta base}"; SVC="${2:?informe o nome do serviço}"; LIBERADOS=",${3:-},"
 APP="$BASE/app"; ENVFILE="$BASE/.env"; BKROOT="$BASE/backups"
 SRV="$APP/backend/src/server.js"
 MOD="$APP/backend/src/modules/jogos.js"
 UP="$APP/database/migrations/026_jogos_partidas.up.sql"
 DOWN="$APP/database/migrations/026_jogos_partidas.down.sql"
 parar(){ echo "PAROU: $1"; echo "Nada foi alterado."; exit 1; }
+# usa as mesmas variáveis do serviço que está no ar, sem mostrá-las
+carregar(){
+  local pid; pid="$(systemctl show "$SVC" -p MainPID --value)"
+  while IFS= read -r -d '' kv; do case "$kv" in DATABASE_URL=*|PORT=*|NODE_ENV=*) export "$kv";; esac; done < "/proc/$pid/environ"
+  [ -n "${DATABASE_URL:-}" ] || { set -a; . "$ENVFILE"; set +a; }
+}
 
 echo "[1/5] Conferindo o servidor..."
 [ -f "$SRV" ] || parar "server.js não encontrado"
@@ -22,23 +28,41 @@ grep -q 'criarLimitador' "$SRV" || parar "limitador não encontrado"
 systemctl is-active --quiet "$SVC" || parar "o serviço não está ativo"
 DESDE="$(systemctl show "$SVC" -p ActiveEnterTimestamp --value)"
 NOVOS="$(find "$APP/backend/src" "$APP/database/migrations" -type f \( -name '*.js' -o -name '*.sql' \) -newermt "$DESDE")" || parar "não consegui comparar datas"
-[ -z "$NOVOS" ] || { echo "$NOVOS"; parar "há arquivos alterados depois do último início; reiniciar os colocaria no ar"; }
+FORA=""; while IFS= read -r f; do [ -z "$f" ] || case "$LIBERADOS" in *",$(basename "$f"),"*) ;; *) FORA="$FORA$f"$'\n';; esac; done <<< "$NOVOS"
+[ -z "$FORA" ] || { echo "$FORA"; parar "há outros arquivos alterados depois do último início; reiniciar os colocaria no ar"; }
+carregar || parar "não consegui ler as variáveis do serviço"
+[ -n "${DATABASE_URL:-}" ] || parar "DATABASE_URL não encontrada"
+# testa o que está pendente ANTES de reiniciar (sem executar o código e sem gravar no banco)
+while IFS= read -r f; do case "$f" in
+  *.js) node --check "$f" || parar "erro em $(basename "$f")"
+    node -e 'const f=process.argv[1],r=require("module").createRequire(f);for(const m of require("fs").readFileSync(f,"utf8").matchAll(/\brequire\(\s*["\x27]([^"\x27]+)["\x27]\s*\)/g))r.resolve(m[1])' "$f" 2>/dev/null || parar "falta uma dependência de $(basename "$f")"
+    echo "pendente ok: $(basename "$f")";;
+  *.up.sql) grep -qiE '^\s*(commit|end)\s*;' "$f" && parar "$(basename "$f") tem COMMIT próprio"
+    ( cd "$APP/backend"; node - "$f" <<'JS'
+const fs=require("fs"),path=require("path");const {Client}=require(process.cwd()+"/node_modules/pg");
+(async()=>{const f=process.argv[2],v=path.basename(f,".up.sql");const c=new Client({connectionString:process.env.DATABASE_URL,ssl:process.env.NODE_ENV==="production"?{rejectUnauthorized:false}:false});
+await c.connect();const ja=(await c.query("SELECT 1 FROM schema_migrations WHERE versao=$1",[v])).rowCount;
+if(!ja){await c.query("BEGIN");await c.query("SET LOCAL lock_timeout='5s'");await c.query(fs.readFileSync(f,"utf8"));await c.query("ROLLBACK")}
+await c.end();console.log("pendente ok: "+v+(ja?" (já aplicada)":" (testada)"))})().catch(e=>{console.error("banco: "+e.message);process.exit(1)});
+JS
+    ) || parar "a migration $(basename "$f") falhou no teste";;
+esac; done <<< "$NOVOS"
 
 echo "[2/5] Backup do código e do banco..."
 umask 077
 BK="$BKROOT/prego-$(date +%Y%m%d-%H%M%S)"; mkdir -p "$BK"
 tar -czf "$BK/codigo.tar.gz" -C "$APP" backend/src database
 cp -p "$SRV" "$BK/server.js.antes"
-( set -a; . "$ENVFILE"; set +a
-  node -e 'const u=new URL(process.env.DATABASE_URL);const r=require("child_process").spawnSync("pg_dump",["-Fc","-f",process.argv[1]],{stdio:"inherit",env:{...process.env,PGHOST:u.searchParams.get("host")||u.hostname,PGPORT:u.port||"5432",PGUSER:decodeURIComponent(u.username),PGPASSWORD:decodeURIComponent(u.password),PGDATABASE:u.pathname.slice(1)}});process.exit(r.status===0?0:1)' "$BK/banco.dump"
+( node -e 'const u=new URL(process.env.DATABASE_URL);const r=require("child_process").spawnSync("pg_dump",["-Fc","-f",process.argv[1]],{stdio:"inherit",env:{...process.env,PGHOST:u.searchParams.get("host")||u.hostname,PGPORT:u.port||"5432",PGUSER:decodeURIComponent(u.username),PGPASSWORD:decodeURIComponent(u.password),PGDATABASE:u.pathname.slice(1),...(u.searchParams.get("sslmode")&&{PGSSLMODE:u.searchParams.get("sslmode")})}});process.exit(r.status===0?0:1)' "$BK/banco.dump"
 ) || parar "o backup do banco falhou"
 pg_restore --list "$BK/banco.dump" >/dev/null || parar "o backup do banco está inválido"
 echo "Backup em $BK"
-PORTA="$( set -a; . "$ENVFILE"; echo "${PORT:-3000}" )"
+PORTA="${PORT:-3000}"
 curl -fsS -m 10 "http://127.0.0.1:$PORTA/api/health" >/dev/null || parar "a API não respondeu na porta $PORTA"
 
 echo "[3/5] Instalando a rota do jogo..."
 desfazer(){
+  journalctl -u "$SVC" -n 60 --no-pager -o cat 2>/dev/null | grep -iE "error|falha|cannot" | tail -5 || true
   echo "FALHOU. Voltando o server.js anterior..."
   cp -p "$BK/server.js.antes" "$SRV"; rm -f "$MOD" "$UP" "$DOWN"
   systemctl restart "$SVC"; sleep 5; systemctl is-active "$SVC" || true
@@ -182,7 +206,7 @@ DROP TABLE IF EXISTS jogos_partidas;
 ARQ_DOWN
 chmod 644 "$MOD" "$UP" "$DOWN"
 # cria a tabela direto no banco e testa uma gravação que é desfeita (ROLLBACK)
-( cd "$APP/backend"; set -a; . "$ENVFILE"; set +a
+( cd "$APP/backend"
   node - "$UP" <<'JS'
 const fs=require("fs");const {Client}=require(process.cwd()+"/node_modules/pg");
 (async()=>{const c=new Client({connectionString:process.env.DATABASE_URL,ssl:process.env.NODE_ENV==="production"?{rejectUnauthorized:false}:false});
